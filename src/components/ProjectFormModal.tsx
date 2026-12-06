@@ -285,10 +285,10 @@ export function ProjectFormModal({
                 {userEmail ? (
                   <>
                     Signed in as <span className="font-mono text-slate-700">{userEmail}</span> ·
-                    Next: confirm with Google Sign-In to send email copy.
+                    Delivered privately to studio owner.
                   </>
                 ) : (
-                  'Next step: confirm with Google Sign-In to email your request.'
+                  'Delivered privately to studio owner upon submission.'
                 )}
               </p>
             ) : (

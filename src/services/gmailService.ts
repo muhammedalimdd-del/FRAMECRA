@@ -15,24 +15,6 @@ export interface GmailEmailDraft {
   contextLabel: string;
 }
 
-function encodeBase64Url(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function encodeMimeHeader(value: string): string {
-  const sanitized = value.replace(/[\r\n]+/g, ' ').trim();
-  const bytes = new TextEncoder().encode(sanitized);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return `=?UTF-8?B?${btoa(binary)}?=`;
-}
 
 export function buildNewProjectEmailDraft(
   clientName: string,
@@ -162,45 +144,3 @@ export function buildDirectMessageEmailDraft(
   };
 }
 
-export async function sendEmailViaGmail(
-  accessToken: string,
-  draft: GmailEmailDraft
-): Promise<{ id: string }> {
-  const mimeMessage = [
-    `To: ${draft.to}`,
-    `Subject: ${encodeMimeHeader(draft.subject)}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: 8bit',
-    '',
-    draft.body,
-  ].join('\r\n');
-
-  const raw = encodeBase64Url(mimeMessage);
-
-  const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ raw }),
-  });
-
-  if (!response.ok) {
-    let detail = `HTTP ${response.status}`;
-    try {
-      const errJson = (await response.json()) as { error?: { message?: string } };
-      if (errJson?.error?.message) {
-        detail = errJson.error.message;
-      }
-    } catch {
-      // Ignore parse failure
-    }
-    const err = new Error(detail) as Error & { status?: number };
-    err.status = response.status;
-    throw err;
-  }
-
-  return (await response.json()) as { id: string };
-}

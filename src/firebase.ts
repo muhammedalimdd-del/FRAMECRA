@@ -3,7 +3,6 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
-  onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -11,8 +10,6 @@ import {
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-
-export const SCOPES = ['https://www.googleapis.com/auth/gmail.send'] as const;
 
 const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
 const hasCustomFirebaseEnv = Boolean(
@@ -47,23 +44,8 @@ export const auth = getAuth(app);
 export const basicGoogleProvider = new GoogleAuthProvider();
 basicGoogleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Optional Gmail provider requested only when a user explicitly chooses direct Gmail API sending
-export const googleProvider = new GoogleAuthProvider();
-SCOPES.forEach((scope) => googleProvider.addScope(scope));
-googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-// Strict in-memory OAuth access token cache (never stored in localStorage or sessionStorage)
-let cachedAccessToken: string | null = null;
-
-onAuthStateChanged(auth, (user) => {
-  if (!user) {
-    cachedAccessToken = null;
-  }
-});
-
 export async function signInWithGoogle(): Promise<User> {
   const result = await signInWithPopup(auth, basicGoogleProvider);
-  cachedAccessToken = null;
   return result.user;
 }
 
@@ -74,26 +56,6 @@ export async function signInWithGoogleRedirect(): Promise<void> {
 export async function completeGoogleRedirectSignIn(): Promise<User | null> {
   const result = await getRedirectResult(auth);
   return result?.user ?? null;
-}
-
-export async function signInWithGoogleAndGmail(): Promise<{
-  user: User;
-  accessToken: string | null;
-}> {
-  const result = await signInWithPopup(auth, googleProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  cachedAccessToken = credential?.accessToken ?? null;
-  return { user: result.user, accessToken: cachedAccessToken };
-}
-
-export async function authorizeGmailAccess(): Promise<string> {
-  const result = await signInWithPopup(auth, googleProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  if (!credential?.accessToken) {
-    throw new Error('Could not obtain Gmail sending permission from Google Sign-In.');
-  }
-  cachedAccessToken = credential.accessToken;
-  return cachedAccessToken;
 }
 
 export type AuthErrorKind =
@@ -181,31 +143,7 @@ export function parseFirebaseAuthError(
   };
 }
 
-// Step 2 submission confirmation uses standard Google Sign-In (no restricted scopes)
-// so every Google account can confirm cleanly without hitting Google's unverified-app OAuth block.
-export async function confirmWithGoogleForSubmission(): Promise<{
-  user: User;
-  accessToken: string | null;
-  gmailScopeGranted: boolean;
-}> {
-  const result = await signInWithPopup(auth, basicGoogleProvider);
-  return {
-    user: result.user,
-    accessToken: cachedAccessToken,
-    gmailScopeGranted: Boolean(cachedAccessToken),
-  };
-}
-
-export function getGmailAccessToken(): string | null {
-  return cachedAccessToken;
-}
-
-export function clearGmailAccessToken(): void {
-  cachedAccessToken = null;
-}
-
 export async function signOutUser(): Promise<void> {
-  cachedAccessToken = null;
   await signOut(auth);
 }
 
